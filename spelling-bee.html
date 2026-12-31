@@ -205,6 +205,37 @@ main {
   text-shadow: 0 0 18px rgba(0,232,122,0.5), 0 0 40px rgba(0,232,122,0.2);
 }
 
+.celebrate-wrap { text-align: center; padding: 0 1rem 1.25rem; }
+.celebrate-wrap[hidden] { display: none; }
+
+.celebrate-btn {
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: #00e87a;
+  background: rgba(0,232,122,0.08);
+  border: 1px solid rgba(0,232,122,0.45);
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(0,232,122,0.2);
+  transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.celebrate-btn:hover  { background: rgba(0,232,122,0.16); box-shadow: 0 0 22px rgba(0,232,122,0.4); }
+.celebrate-btn:active { transform: scale(0.96); }
+.celebrate-btn:focus-visible { outline: 2px solid #00e87a; outline-offset: 3px; }
+
+.fireworks {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 1000;
+}
+
 @media (max-width: 600px) {
   .stats-inner { padding: 1rem 1rem 1.25rem; gap: 0.5rem; }
   .stat-value  { font-size: 2.5rem; }
@@ -243,6 +274,9 @@ main {
       <span class="stat-label">Queen Bee</span>
       <span class="stat-value" id="stat-queen">0</span>
     </div>
+  </div>
+  <div class="celebrate-wrap" id="celebrate-wrap" hidden>
+    <button type="button" class="celebrate-btn" id="celebrate-btn">Celebrate!</button>
   </div>
   <div class="progress-bar">
     <div class="progress-fill progress-fill-right" id="prog-bottom"></div>
@@ -331,7 +365,8 @@ const GENIUS = [
   '12-01','12-02','12-03','12-04','12-05','12-06','12-07',
   '12-08','12-09','12-10','12-11','12-12','12-13','12-14',
   '12-15','12-16','12-17','12-18','12-19','12-20','12-21',
-  '12-22','12-23','12-24','12-25','12-26','12-27','12-28','12-29','12-30','12-31'
+  '12-22','12-23','12-24','12-25','12-26','12-27','12-28',
+  '12-29','12-30','12-31'
   
 ];
 
@@ -485,6 +520,85 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   document.getElementById('prog-top').style.transform    = `scaleX(${yearPct})`;
   document.getElementById('prog-bottom').style.transform = `scaleX(${yearPct})`;
 }));
+
+// ── 365 days of Genius: unlock a fireworks button ───────────────────────────
+const geniusDays = new Set([...GENIUS, ...QUEEN]).size;
+if (geniusDays >= 365) {
+  document.getElementById('celebrate-wrap').hidden = false;
+  document.getElementById('celebrate-btn').addEventListener('click', launchFireworks);
+}
+
+function launchFireworks() {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'fireworks';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = window.innerWidth, H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const COLORS = ['#00e87a', '#7dffb4', '#c4ffd8', '#ffd84a', '#ffffff'];
+  const rockets = [], sparks = [];
+  const SHOTS = 35;
+  let fired = 0;
+
+  function fire() {
+    rockets.push({
+      x: W * (0.15 + Math.random() * 0.7),
+      y: H,
+      vy: -(H * 0.012 + Math.random() * H * 0.004),
+      targetY: H * (0.15 + Math.random() * 0.3),
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+    });
+    if (++fired < SHOTS) setTimeout(fire, 180 + Math.random() * 260);
+  }
+
+  function burst(x, y, color) {
+    const n = 46 + Math.floor(Math.random() * 20);
+    for (let i = 0; i < n; i++) {
+      const a = (Math.PI * 2 * i) / n;
+      const s = 2 + Math.random() * 3;
+      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1,
+                    decay: 0.012 + Math.random() * 0.01,
+                    color: Math.random() < 0.25 ? '#ffffff' : color });
+    }
+  }
+
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.y += r.vy;
+      ctx.fillStyle = r.color;
+      ctx.fillRect(r.x - 1, r.y, 2, 6);
+      if (r.y <= r.targetY) { burst(r.x, r.y, r.color); rockets.splice(i, 1); }
+    }
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.vx *= 0.98; p.vy = p.vy * 0.98 + 0.05;
+      p.x += p.vx;  p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0) { sparks.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (fired < SHOTS || rockets.length || sparks.length) requestAnimationFrame(frame);
+    else canvas.remove();
+  }
+
+  fire();
+  requestAnimationFrame(frame);
+}
 </script>
 </body>
 </html>
