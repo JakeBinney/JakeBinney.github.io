@@ -541,7 +541,7 @@ function launchFireworks() {
 
   const COLORS = ['#00e87a', '#7dffb4', '#c4ffd8', '#ffd84a', '#ffffff'];
   const rockets = [], sparks = [];
-  const SHOTS = 35;
+  const SHOTS = queenSet.size; // one firework per Queen Bee day
   let fired = 0;
 
   function fire() {
